@@ -1,6 +1,6 @@
 # Deltanium economic model v2 (D credit)
 
-Status: **proposal** — supersedes [TOKENOMICS.md](TOKENOMICS.md) (v1) once accepted.
+Status: **in force on mainnet** — supersedes [TOKENOMICS.md](TOKENOMICS.md) (v1). This document describes what runs as of 2026-11-30: no free tier, and storage paid one month at a time straight to the Store nodes.
 Related: [VOUCHERS.md](VOUCHERS.md) · [README.md](README.md)
 
 v1 set the right principles (no mint on register, fiat buys existing D, fees pay for real work). v2 keeps them and fixes what makes v1 unworkable in practice: community nodes cannot cash out, fees never reach nodes, storage is priced far below cost, and the ledger the chain is supposed to secure lives only in Central's database.
@@ -16,11 +16,11 @@ v1 set the right principles (no mint on register, fiat buys existing D, fees pay
 | On-ramp fee | Flat 15% | **3% bank transfer / VietQR**, 5% card, app-store price tiers for in-app purchase |
 | Cash-out | None | **Redemption for nodes and creators** (KYC, 1% fee) |
 | Fee split | Documented 70/20/10, implemented 100% → treasury | **Implemented per fee type** (§5) |
-| Storage price | 0.01 D/GB-month at the old 1 D = 1,000 VND (≈ 10 VND, 10–60× below cost) | **800 D/GB-month per replica**, minimum fee per contract |
-| Storage payment | Paid upfront to node | **Escrow, released monthly on passing proof-of-storage** |
-| OpenEnded contract | One-time fee, deleted after 1 year | Replaced by **auto-renew from balance** |
-| Bandwidth (reads) | Unpaid | Included quota + metered egress |
-| Free tier | "Small quota" (undefined) | **Quota, not D**: 200 MB stored, 2 GB egress / month for verified users |
+| Storage price | 0.01 D/GB-month at the old 1 D = 1,000 VND (≈ 10 VND, 10–60× below cost) | **200 D/GB-month per replica**; the first month of an item costs at least 0.1 D |
+| Storage payment | Paid upfront to node | **One month at a time, straight from the uploader to each Store**. Central checks and countersigns but holds no funds (§6) |
+| OpenEnded contract | One-time fee, deleted after 1 year | Replaced by **monthly contracts the user renews**. Nothing renews by itself |
+| Bandwidth (reads) | Unpaid | **Metered from the first byte**, 300 D/GB |
+| Free tier | "Small quota" (undefined) | **None**. Every item, read and transaction is paid, so the network cannot be spammed for free (§10) |
 | Node admission | Voucher only | Voucher **+ bond** in D, slashable |
 | Demand for D | Spending only | **Subscriptions (PRE), tips** — creators earn D |
 | Genesis | 40% seeded, 60% not on ledger | **100% on ledger** in labelled accounts |
@@ -49,9 +49,10 @@ v1 set the right principles (no mint on register, fiat buys existing D, fees pay
 | Account | Initial | Can release D when… |
 |---------|--------:|---------------------|
 | `treasury:issuance` | 10^13 D (10,000,000 DLT) | A top-up is paid, or fiat is deposited into the reserve for a grant or subsidy |
-| `treasury:network-fund` | 0 D | Receives its fee share (§5). Pays free-tier and node subsidies |
+| `treasury:network-fund` | 0 D | Receives its fee share (§5). Pays node subsidies and incident refunds |
 | `treasury:protocol-ops` | 0 D | Receives its fee share (§5). Converted to company revenue by redeeming |
-| `escrow:<contractId>` | 0 D | Storage escrow, released per epoch (§6) |
+| `pool:blocker-fees` | 0 D | Receives 0.1% of every storage fee (§5). Paid out to the Block Creator that writes the next block |
+| `escrow:<contractId>` | 0 D | Legacy only: storage escrows opened before 2026-11-30. New storage uses no escrow (§6) |
 | `bond:<nodePubKey>` | 0 D | Node bond, slashable (§8) |
 
 **Team and investors:** in v2 they are paid with **equity and company fiat revenue (protocol-ops share, platform fees), not D**. A pegged, backed credit has no upside to vest. Unbacked team D would also drain the reserve the moment it is redeemed. If a floating token is introduced later (§12), allocations are decided then.
@@ -108,58 +109,71 @@ All splits are config values (`Economics:FeeSplit:*`), and every split leg is wr
 
 | Fee type | Who pays | Service node | Network fund | Protocol ops |
 |----------|----------|-------------:|-------------:|-------------:|
-| Storage (§6) | Uploader | **80%** to Store nodes holding replicas, pro rata | 10% | 10% |
+| Storage (§6) | Uploader, straight to the Stores | **79.9%** to each Store holding a replica (its own contract) + **0.1%** to Block Creators | 10% | 10% |
 | Bandwidth overage (§7) | Uploader | **85%** to the Store that served it | 5% | 10% |
-| Transaction fee | Sender, or sponsored (§10) | **80%** to the Block Creator of the block | 10% | 10% |
+| Transaction fee | Sender (no sponsored txs, §10) | **80%** to the Block Creator of the block | 10% | 10% |
 | Subscription / tip (§9) | Reader | **90%** to the creator | 3% (to Stores serving the content) | 7% |
 
-The network fund pays for the free tier, bootstrap subsidies for new nodes, and incident refunds. Its balance and outflows are public.
+The network fund pays bootstrap subsidies for new nodes and incident refunds. Its balance and outflows are public.
 
-**Transaction fee default:** 1 D (1 VND) per non-sponsored tx. With the peg and Central-scheduled blockers there is no fee market. Mempool ordering by fee is kept only as a tiebreaker.
+**Block Creators' share of storage:** 0.1% of every storage fee goes to `pool:blocker-fees`. When Central grants the next block slot, the pool is paid to that Block Creator (ledger kind `fee:tx:payout`). It is taken from the Store's share, so the uploader pays nothing extra.
+
+**Transaction fee default:** 1 D (1 VND) per tx submitted through Central, paid by its sender. `TopUp` txs are issued by Central only and refused on the public submit endpoint. With the peg and Central-scheduled blockers there is no fee market. Mempool ordering by fee is kept only as a tiebreaker.
 
 ---
 
-## 6. Storage pricing and escrow
+## 6. Storage pricing and payment
 
 ### Price
 
 | Parameter | Default | Config key |
 |-----------|---------|-----------|
-| Base price | **800 D per GB-month per replica** (≈ 800 VND) | `StorageNode:Pricing:BasePricePerGBPerMonth` |
-| Minimum fee per contract | **10 D** | `StorageNode:Pricing:MinContractFee` |
+| Base price | **200 D per GB-month per replica** (≈ 200 VND) | `Economics:Storage:PricePerGbMonth` |
+| Minimum first month per item | **0.1 D** (split evenly across the Stores) | `Economics:Storage:MinContractFee` |
 | Replication factor | 2 (paid per replica) | `REPLICATION_FACTOR` |
 
-Formula: `fee = max(MinContractFee, price × sizeGB × months × replicas)`.
+- **First month:** `max(0.1 D, price × sizeGB × replicas)`, in whole 0.0001 D.
+- **Each later month:** `price × sizeGB × replicas`, in whole 0.0001 D (at least 0.0001 D). The minimum is an opening fee and applies to the first month only.
 
-Store nodes may set a price within **±50%** of the base. The App picks nodes by price × reliability.
+**Examples** (2 replicas):
 
-**Example:** a 2 MB photo post, 2 replicas, 12 months:
-`0.00195 GB × 12 × 800 × 2 ≈ 37.5 D ≈ 37.5 VND`.
+| Item | First month | Each later month |
+|------|------------:|-----------------:|
+| Short text post or reaction (≈ 1 KB) | 0.1 D (0.05 D to each Store) | 0.0004 D |
+| Photo post (2 MB) | 0.7813 D | 0.7813 D |
+| 1 GB video | 400 D | 400 D |
 
-### Contract types
+Every item is billed this way: posts, reactions, comments and chat messages.
 
-| Type | Behaviour |
-|------|-----------|
-| `TimeFixed` | Paid for N months upfront into escrow. Deleted after expiry plus a 30-day grace period unless renewed |
-| `AutoRenew` (replaces `OpenEnded`) | Renews monthly from the uploader's balance. If the balance is short: 30-day grace period with notices, then deletion |
+### Contract and payment (since 2026-11-30)
 
-### Escrow and proof-of-storage
+Central's database is a fast index, not something anyone has to trust, and **Central holds no funds**. So the uploader pays each Store directly, and each payment is tied to a contract on chain:
 
-1. When the contract is signed, the fee moves from the uploader to `escrow:<contractId>`, not to the node.
-2. At upload, the App registers each file's **chunk Merkle root** together with `register-replicas`.
-3. Each epoch (1 day), Central (later: Inspector nodes) sends each holder a random challenge `(fileId, chunkIndex, nonce)`. The Store must return the chunk and its Merkle proof within 30 s.
-4. At month end, per replica:
-   - pass rate ≥ 95% → full monthly share released (split as in §5)
-   - 80–95% → released pro rata to the pass rate. The remainder stays in escrow
-   - < 80% → nothing released, the bond is slashed (§8), the replica is moved to another node, and the remaining escrow follows the file
-5. If a file is lost on every replica, the remaining escrow is refunded to the uploader. Bonds and the network fund cover the rest.
+1. The App picks the Stores. Each Store proposes a `TimeFixed` contract for **one month** (at most 32 days) that names the Store's key and the fee.
+2. The App signs each contract.
+3. The App sends the signed contracts to Central (`POST /api/storedfile/pay`). Central checks the hash, the owner's signature, the Store's key, the one-month term, and that the fee equals the month's price. It then moves the D from the uploader's wallet: 79.9% to the Store, 10% network fund, 10% protocol ops, 0.1% Block Creators. Every row carries the contract id as its reference. Finally Central signs the contract hash.
+4. The Store signs **only** a contract that carries a valid Central signature (otherwise `402`), then submits the `StorageOperation` to the chain.
+5. A Blocker accepts a monthly contract only with **all three signatures** (uploader, Central, Store) and a hash that matches the contract content.
+
+Each paid month is also written as a 0 D `term:*` ledger row (file, paid-until, delete-after) and published on chain with the other ledger rows. Stores read these rows to know what to keep.
+
+### Renewal and expiry
+
+- **Nothing renews by itself.** The App asks each Store how long the user's items are paid for (`GET /api/storage/contracts/terms`), not Central. About **7 days** before a month ends it shows a reminder with a **Renew** button.
+- Renewing repeats the flow above: the Store proposes next month's contract (`POST /api/storage/contracts/renew`), the App signs, Central checks and pays, and the Store signs and submits.
+- If the user does not renew: the Stores keep the item for a **30-day grace period** (`Economics:Storage:GraceDays`), then delete it **7 days** later (`Economics:Storage:StoreDeleteAfterDays`).
+- Deleting an item simply means not renewing it. A month already paid is not refunded.
+
+### Proof-of-storage and penalties
+
+Penalising a Store needs someone other than Central to judge it, so this waits for independent **inspector nodes** (§11, phase C). Until then a Store is paid in advance for one month at a time, and a user who loses data can stop renewing with that Store. Daily challenges and automatic re-replication still run for **legacy escrow** contracts (opened before 2026-11-30), which keep settling under the old rules: ≥ 95% pass → full monthly release, 80–95% → pro rata, < 80% → nothing.
 
 ---
 
 ## 7. Bandwidth (reads)
 
-- Every storage contract includes **egress quota = 10× the stored size per month**. For example, a 2 MB post comes with 20 MB/month of reads.
-- Beyond the quota: **300 D per GB** (≈ 300 VND), charged to the uploader's balance. The uploader can set a monthly cap. When the cap is reached, content is served to subscribers only.
+- **Every byte served is paid by the uploader:** **300 D per GB** (≈ 300 VND), with no included quota. A free allowance would be an open door for spam.
+- The uploader can set a monthly cap. When the cap is reached, content is served to subscribers only.
 - Stores submit signed per-`fileId` egress reports each epoch. Central cross-checks them against client-signed download receipts (sampled).
 
 ---
@@ -172,6 +186,8 @@ Store nodes may set a price within **±50%** of the base. The App picks nodes by
 | Block Creator | 500,000 D | |
 
 Vouchers stay as the admission gate. The bond is what makes a node financially accountable.
+
+**Not enforced yet** (`Bond:Enforce=false`). Storage slashing waits for inspector nodes (§6).
 
 | Event | Slash |
 |-------|------:|
@@ -197,18 +213,18 @@ The cycle becomes: **readers pay creators → creators and uploaders pay infrast
 
 ---
 
-## 10. Free tier and anti-spam
+## 10. No free tier (anti-spam)
 
-| Item | Free quota (verified email or phone) |
-|------|------------------|
-| Storage | 200 MB (replication included) |
-| Egress | 2 GB / month |
-| Social actions (follow, like, comment, chat) | Free, rate-limited |
+Anyone can create keys, so anything free can be used to spam the network at no cost. Since 2026-11 **nothing is free**:
 
-- The free tier is a **quota, not a D grant**, so it cannot be farmed or transferred.
-- The network fund pays nodes for free-tier usage at normal rates. That D is backed because the network fund only spends D that came from fees or from fiat deposited into the reserve.
-- **Sponsored transactions:** Central's sponsor account pays the transaction fee for free-tier social actions, so users never need D just to interact.
-- Cost estimate: 0.2 GB-replica × 800 D ≈ **160 D (≈ 160 VND) per fully used free account per month**. The 2 GB egress is the included 10× quota (§7), so it costs nothing extra. 10,000 such accounts ≈ 1.6M VND/month.
+| Item | Cost |
+|------|------|
+| Every stored item (post, reaction, comment, message) | Storage price (§6); the first month is at least 0.1 D |
+| Reads | 300 D per GB from the first byte (§7) |
+| Transactions | 1 D, paid by the sender. No sponsored txs |
+| Register grant | 0 D |
+
+The App shows the exact amount before anything is charged.
 
 ---
 
@@ -242,26 +258,28 @@ A freely traded, hard-capped token only makes sense after phases B and C, when C
 
 ## 14. Implementation status
 
-Everything below is in code. Fees stay off (`Economics:EnforceFees=false`) until the rollout step.
+Everything below is in code. Fees are **on** for mainnet (`Economics:EnforceFees=true` in the server config; the repository default is `false`).
 
 | Section | Where it lives |
 |---------|----------------|
 | §0 Units, cap, genesis | `appsettings.json` → `Economics` (`VndPerD=1`, `DPerDlt=1000000`, `HardCap=10^13`, 100% seeded into issuance); App `lib/utils/d_format.dart` |
 | §3 Top-up channels, backing reserve | `WalletService.CreateTopUpOrderAsync(channel)` with transfer 3%, card 5%, iap 0; reserve = D credited × `VndPerD`; `GET /api/wallet/reserve` (public); App top-up dialog with a channel picker and a live preview |
 | §4 Fee splits | `WalletService.SettleFeeAsync` + `ApplyMovesAsync` (atomic, one ledger row per leg) into `treasury:network-fund`, `treasury:protocol-ops` and node accounts |
-| §5–6 Storage escrow, AutoRenew, grace | `EconomicsService.OpenStorageEscrowAsync` / `SettleDueAsync`; `register-replicas` takes `months`, `contractType`, `blocks`; `GET /api/storedfile/quote`, `GET /api/storedfile/contract/{fileId}`; the App quotes before upload and sends block hashes |
-| §6 Proof-of-storage | Central `RunChallengesAsync` → Store `POST /api/proof/challenge` (sha256 of a random block); monthly release ≥95% full, 80–95% pro rata, <80% nothing + 10% bond slash |
+| §5–6 Storage paid straight to Stores | Central `POST /api/storedfile/pay` (`EconomicsService.PayStoreMonthAsync`: checks the signed contracts, books owner → Store with refId = contract id, signs the contract hash). Store `ContractController` (`renew`, `terms`, `sign` requires `centralSignature`). Blocker `TransactionValidationService` (monthly contract: content hash + Central signature). App `StorePlacement.payAndSign`, `RenewalService`, `RenewalWarning` |
+| §6 Storage terms | 0 D `term:*` ledger rows, published in `LedgerRows`; Store `StorageTermIndex` and `EndedStorageCleanupService` (grace 30 days, delete 7 days later) |
+| §6 Legacy escrow | `EconomicsService.OpenStorageEscrowAsync` / `SettleDueAsync` for contracts opened before 2026-11-30 |
+| §6 Proof-of-storage (legacy escrow only) | Central `RunChallengesAsync` → Store `POST /api/proof/challenge` (sha256 of a random block); monthly release ≥95% full, 80–95% pro rata, <80% nothing + 10% bond slash |
 | §7 Bandwidth | Store `EgressTracker` + `POST /api/proof/egress/drain`; Central `RecordEgressAsync` (10× quota, 300 D/GB, uploader cap via `POST /api/wallet/egress-cap`) |
 | §8 Bonds, slashing, blocker selection | `api/wallet/bond/*`, `admin/slash`, 30-day withdrawal delay, bond-weighted `PickBlockerAsync`, Store list filtered when `Bond:Enforce=true` |
 | §9 Creators | `SubscriptionController` (plan, subscribe, status, subscribers, tip); `fetch-rekey` / `validate-token` gate `subscribers:YYYY-MM` on payment; App: tip and subscribe buttons, "Subscribers only" post option, subscriber rekey sync at login |
 | §9 Redemption | `POST /api/wallet/redeem` (KYC payee, 1%, minimum 100,000 D, queued when the reserve ratio is below 1); paid only with a Super Admin signature |
-| §10 Free tier, sponsored txs | 200 MB paid by the network fund (needs email); social txs sponsored, 120/hour limit; `TransactionController` returns 402/429 |
+| §10 No free tier | Every item billed; egress billed from the first byte; every tx paid by its sender (`ChargeTxFeeAsync`), `TopUp` refused with 403 on `/api/tx/submit`; `TransactionController` returns 402 when the fee is not covered |
 | §11 Ledger anchors (phase A) | `CreateAnchorAsync` (Merkle roots of ledger rows and balances) → block slot → `Block.LedgerAnchorSeq/LedgerRoot/BalancesRoot`; `GET /api/wallet/anchors` |
 | Background jobs | `EconomicsWorker` (challenges daily; egress, settlement and bond withdrawals every `Worker:IntervalMinutes`) |
 | §11 phase B: Blockers check value moves | Central mirrors every transfer and tip on chain as a `Transfer` / `Donate` tx that carries the user's own signed HTTP request (`ValueNetworkTx`). The Blocker (`Services/Ledger/BalanceCheckService.cs`) checks three things. (1) The signed request names exactly this amount and recipient. (2) The balance at the latest anchor before the move is proven by a Merkle path (`GET /api/wallet/anchors/{seq}/balance-proof/{account}`) to the `BalancesRoot` already in its chain. (3) That balance, minus the user's other on-chain moves since the anchor, covers the amount. A reused signature is rejected as a replay. Mode `LEDGER_BALANCE_CHECK` = `off` / `warn` (default) / `enforce` |
 | §11 phase C: Inspector | `deltanium-inspector/` (anyone can run it). It replays every published ledger row and checks the rows against the roots the Blockers committed. It catches: rewritten or hidden rows, gaps between anchors, balances edited outside the ledger, minting outside genesis, supply above the hard cap, and negative balances. Exit code 1 on any error. `BalancesRoot` is now the replay of the ledger (one snapshot per anchor); Central logs `LiveMismatchAccounts` when live balances drift from it |
 | §7 Reader-signed egress receipts | The App routes block downloads through `BlockHttp.get`. Every 60 s it signs `EGRESS\|origin\|reader\|ts\|sha256(items)` per Store and posts it to `{store}/api/proof/egress/receipt`. The Store forwards receipts with its counters. With `Economics:Bandwidth:ReceiptMode=require`, Central bills min(Store count, receipted bytes). A receipt only counts if: the signature is valid, it names this Store's origin, it is recent, it is not a duplicate, and it covers blocks Central knows |
-| §6 Automatic re-replication | When a replica fails proofs, Central (`RepairEscrowAsync`, worker job `repair`) picks a new bonded Store. It copies the Store metadata rows and every encrypted block from a healthy replica, checking each block against the hash the App registered. It challenges the new copy, then adds the placement. `TargetReplicas` keeps the paid-for count; settlement pays per target replica. History: `GET /api/wallet/admin/replications`. Switch: `Economics:Storage:AutoRepair` |
+| §6 Automatic re-replication (legacy escrow) | When a replica fails proofs, Central (`RepairEscrowAsync`, worker job `repair`) picks a new bonded Store. It copies the Store metadata rows and every encrypted block from a healthy replica, checking each block against the hash the App registered. It challenges the new copy, then adds the placement. `TargetReplicas` keeps the paid-for count; settlement pays per target replica. History: `GET /api/wallet/admin/replications`. Switch: `Economics:Storage:AutoRepair` |
 | §13 Legal | [LEGAL_CHECKLIST.md](LEGAL_CHECKLIST.md): questions for counsel, each tied to the switch it controls |
 
 **Known limits**
@@ -270,9 +288,11 @@ Everything below is in code. Fees stay off (`Economics:EnforceFees=false`) until
 - An anchor's `UpToInclusive` comes from Central's anchor list; it is not committed in the block. The Inspector checks that every row falls inside its anchor's window, so lying about the window shows up there.
 - A reader can withhold receipts, and the Store then goes unpaid for that traffic. That is why `ReceiptMode` defaults to `off` until App versions that sign receipts are widespread.
 - Repair copies the owner's metadata rows for the file. Shared copies registered under other file ids are not copied.
+- Central's signature on a storage contract shows that Central booked the payment. Blockers do not yet look up the payment row itself; it reaches the chain at the next ledger anchor, where the Inspector can match it to the contract id.
+- Until inspector nodes exist, nothing penalises a Store that loses data during a month it was paid for.
 - Legal answers have to come from a lawyer; the checklist only frames the questions.
 
-**Rollout:** turn on `Economics:EnforceFees=true` **together with** the free tier and sponsored txs, so existing users are not suddenly blocked. Then turn on `Bond:Enforce`, `LEDGER_BALANCE_CHECK=enforce` on Blockers once anchors are flowing, and `Bandwidth:ReceiptMode=require` once most readers sign receipts. Run the Inspector continuously.
+**Rollout:** fees are on and the free tier is gone. Next: turn on `Bond:Enforce`, `LEDGER_BALANCE_CHECK=enforce` on Blockers once anchors are flowing, and `Bandwidth:ReceiptMode=require` once most readers sign receipts. Run the Inspector continuously.
 
 ---
 
@@ -282,22 +302,24 @@ Everything below is in code. Fees stay off (`Economics:EnforceFees=false`) until
 |-----------|-----------|
 | Peg | 1 D = 1 VND; 1 DLT = 1,000,000 D |
 | Max supply | 10,000,000 DLT = 10^13 D (100% on ledger at genesis) |
-| Register grant | 0 D (free tier is quota) |
+| Register grant | 0 D (no free tier) |
 | On-ramp fee | 3% transfer / 5% card / store tier for in-app purchase |
 | Minimum top-up | 10,000 VND |
 | Backing reserve | 100% of circulating D |
 | Redemption | Nodes + creators, 1% fee, minimum 100,000 D, weekly |
-| Storage price | 800 D / GB-month / replica, minimum 10 D per contract |
-| Egress | 10× stored size per month included, then 300 D / GB |
-| Tx fee | 1 D (social actions sponsored) |
-| Storage split | 80 node / 10 network fund / 10 ops |
+| Storage price | 200 D / GB-month / replica; first month at least 0.1 D per item; paid monthly, straight to the Stores |
+| Renewal | By the user only; reminder 7 days before the month ends |
+| Unpaid storage | 30-day grace, then deleted 7 days later |
+| Egress | 300 D / GB from the first byte |
+| Tx fee | 1 D, paid by the sender |
+| Storage split | 79.9 Store / 10 network fund / 10 ops / 0.1 Block Creators |
 | Bandwidth split | 85 node / 5 network fund / 10 ops |
 | Tx split | 80 blocker / 10 network fund / 10 ops |
 | Creator split | 90 creator / 3 network fund / 7 ops |
 | Store bond | 100,000 D + 50,000 D per 100 GB |
 | Blocker bond | 500,000 D |
-| Proof-of-storage | Daily challenge; ≥ 95% pass rate → full release |
+| Proof-of-storage | Deferred to inspector nodes (legacy escrow: daily challenge, ≥ 95% pass → full release) |
 
 ## 16. One-line summary
 
-**D is a VND-pegged, fully backed service credit: users buy it cheaply, spend it on storage, bandwidth and creators; escrow and storage proofs make sure nodes are paid only for work they actually do; nodes and creators can cash out; and the ledger is anchored on chain so none of this depends on trusting Central's database.**
+**D is a VND-pegged, fully backed service credit: users buy it cheaply and spend it on storage, bandwidth and creators; storage is paid one month at a time straight to the Stores, with Central checking and countersigning but holding no funds; nodes and creators can cash out; and the ledger is anchored on chain so none of this depends on trusting Central's database.**

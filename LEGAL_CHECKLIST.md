@@ -6,7 +6,7 @@ Everything that touches money ships **switched off** or in a reversible state:
 
 | Switch | Default | Turns on |
 |--------|---------|----------|
-| `Economics:EnforceFees` | `false` | Users actually pay storage, bandwidth and tx fees |
+| `Economics:EnforceFees` | `false` (**on for mainnet** since 2026-11) | Users actually pay storage, bandwidth and tx fees |
 | `Economics:P2PTransfer:Enabled` | `true` | `POST /api/wallet/transfer` between users (tips and subscriptions are separate) |
 | `Economics:Redemption:*` + payee KYC (`admin/payee`) | no payees | Creators and nodes cashing D out to VND |
 | `Economics:Bond:Enforce` | `false` | Nodes must lock D as a bond to operate |
@@ -55,8 +55,8 @@ Everything that touches money ships **switched off** or in a reversible state:
 
 ## 8. Consumer terms
 
-- [ ] Prepare terms of service covering the free tier, what happens when storage expires (30-day grace, then refund of the unused escrow), bandwidth caps, and the paywall on subscriber-only content.
-- [ ] Is a separate notice needed when a user's file becomes `Lost` (every replica failed) and the remaining escrow is refunded?
+- [ ] Prepare terms of service covering: no free tier; storage paid one month at a time straight to the Store nodes and renewed only by the user; what happens when a month is not renewed (30-day grace, then deleted 7 days later; paid months are not refunded); bandwidth billed from the first byte and its caps; and the paywall on subscriber-only content.
+- [ ] While storage is paid directly to Store nodes (no escrow), is the operator or the Store responsible when a Store loses data during a paid month? Is a separate notice needed? (Legacy escrows opened before 2026-11-30 still refund the remaining escrow when a file becomes `Lost`.)
 
 ## Sign-off
 

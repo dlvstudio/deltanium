@@ -8,7 +8,7 @@ Public repositories live under [github.com/dlvstudio](https://github.com/dlvstud
 
 **Network public keys:** see **[NODE_KEYS.md](NODE_KEYS.md)** — Central API, Super Admin and every team-run Block Creator / Store, mainnet and testnet.
 
-**Economics (D coin):** see **[TOKENOMICS.md](TOKENOMICS.md)** — hard cap, fiat on-ramp, fee splits, no register mint.
+**Economics (D credit):** see **[TOKENOMICS_V2.md](TOKENOMICS_V2.md)** (in force) — 1 D = 1 VND, fully backed; storage 200 D/GB-month per copy, paid monthly straight to Store nodes; no free tier; fee splits. v1: [TOKENOMICS.md](TOKENOMICS.md).
 
 ## Production
 
