@@ -1,6 +1,6 @@
 # Deltanium economic model v2 (D credit)
 
-Status: **in force on mainnet** — supersedes [TOKENOMICS.md](TOKENOMICS.md) (v1). This document describes what runs as of 2026-11-30: no free tier, and storage paid one month at a time straight to the Store nodes.
+Status: **in force on mainnet** — supersedes [TOKENOMICS.md](TOKENOMICS.md) (v1). This document describes what runs as of 2026-12-01: storage paid one month at a time straight to the Store nodes, reads free for now, and **no D leaves a user's account without that user's signature** (§11).
 Related: [VOUCHERS.md](VOUCHERS.md) · [README.md](README.md)
 
 v1 set the right principles (no mint on register, fiat buys existing D, fees pay for real work). v2 keeps them and fixes what makes v1 unworkable in practice: community nodes cannot cash out, fees never reach nodes, storage is priced far below cost, and the ledger the chain is supposed to secure lives only in Central's database.
@@ -19,7 +19,7 @@ v1 set the right principles (no mint on register, fiat buys existing D, fees pay
 | Storage price | 0.01 D/GB-month at the old 1 D = 1,000 VND (≈ 10 VND, 10–60× below cost) | **200 D/GB-month per replica**; the first month of an item costs at least 0.1 D |
 | Storage payment | Paid upfront to node | **One month at a time, straight from the uploader to each Store**. Central checks and countersigns but holds no funds (§6) |
 | OpenEnded contract | One-time fee, deleted after 1 year | Replaced by **monthly contracts the user renews**. Nothing renews by itself |
-| Bandwidth (reads) | Unpaid | **Metered from the first byte**, 300 D/GB |
+| Bandwidth (reads) | Unpaid | **Free for now** (own, shared and public items). Billing needs a payment the user signs (§7) |
 | Free tier | "Small quota" (undefined) | **None**. Every item, read and transaction is paid, so the network cannot be spammed for free (§10) |
 | Node admission | Voucher only | Voucher **+ bond** in D, slashable |
 | Demand for D | Spending only | **Subscriptions (PRE), tips** — creators earn D |
@@ -38,6 +38,7 @@ v1 set the right principles (no mint on register, fiat buys existing D, fees pay
 4. **Whoever does the work gets the fee**: Store nodes for storage and bandwidth, Block Creators for transactions, creators for content.
 5. **Those who earn D can cash it out.** Users who only buy and spend D cannot redeem it. That keeps D a closed-loop credit for consumers.
 6. **Verifiable**: the ledger is anchored on chain, and reserve and treasury balances are public.
+7. **Only the owner moves their D.** Every ledger row that takes D out of a user's account (or a node's bond) carries the owner's own signed request, and Blockers refuse rows without it (§11). Central has no funds of its own and cannot charge anyone by itself.
 
 ---
 
@@ -110,7 +111,7 @@ All splits are config values (`Economics:FeeSplit:*`), and every split leg is wr
 | Fee type | Who pays | Service node | Network fund | Protocol ops |
 |----------|----------|-------------:|-------------:|-------------:|
 | Storage (§6) | Uploader, straight to the Stores | **79.9%** to each Store holding a replica (its own contract) + **0.1%** to Block Creators | 10% | 10% |
-| Bandwidth overage (§7) | Uploader | **85%** to the Store that served it | 5% | 10% |
+| Bandwidth (§7) | Not billed for now | (85% to the Store that served it, when billing returns) | 5% | 10% |
 | Transaction fee | Sender (no sponsored txs, §10) | **80%** to the Block Creator of the block | 10% | 10% |
 | Subscription / tip (§9) | Reader | **90%** to the creator | 3% (to Stores serving the content) | 7% |
 
@@ -172,9 +173,8 @@ Penalising a Store needs someone other than Central to judge it, so this waits f
 
 ## 7. Bandwidth (reads)
 
-- **Every byte served is paid by the uploader:** **300 D per GB** (≈ 300 VND), with no included quota. A free allowance would be an open door for spam.
-- The uploader can set a monthly cap. When the cap is reached, content is served to subscribers only.
-- Stores submit signed per-`fileId` egress reports each epoch. Central cross-checks them against client-signed download receipts (sampled).
+- **Reads are free for now:** a user's own items, items shared with them and public items. Stores still report what they serve, and Central counts it, but nobody is billed.
+- Billing reads from a Store's own count would take the uploader's D without their signature, which §11 forbids. When reads are billed again it will be through a payment the user signs (for example a read allowance in the monthly storage contract), at the reference price of 300 D per GB.
 
 ---
 
@@ -187,7 +187,7 @@ Penalising a Store needs someone other than Central to judge it, so this waits f
 
 Vouchers stay as the admission gate. The bond is what makes a node financially accountable.
 
-**Not enforced yet** (`Bond:Enforce=false`). Storage slashing waits for inspector nodes (§6).
+**Not enforced yet** (`Bond:Enforce=false`). **No slashing for now:** a bond is the node's own D and moves only with the node's signature (§11). Penalties wait for independent inspector nodes and a rule the node signs up to.
 
 | Event | Slash |
 |-------|------:|
@@ -220,8 +220,8 @@ Anyone can create keys, so anything free can be used to spam the network at no c
 | Item | Cost |
 |------|------|
 | Every stored item (post, reaction, comment, message) | Storage price (§6); the first month is at least 0.1 D |
-| Reads | 300 D per GB from the first byte (§7) |
-| Transactions | 1 D, paid by the sender. No sponsored txs |
+| Reads | Free for now (§7) |
+| Transactions | 1 D, paid by the sender, who signs the fee. No sponsored txs |
 | Register grant | 0 D |
 
 The App shows the exact amount before anything is charged.
@@ -235,6 +235,26 @@ The App shows the exact amount before anything is charged.
 | **A (now)** | Each block carries `ledgerRoot`: the Merkle root of the `wallet_ledger` rows since the previous block, plus `balancesRoot` for all accounts. Anyone can check that Central did not rewrite history |
 | **B** | Blockers keep account state (balance + nonce) and **reject** `Transfer` / fee / escrow transactions that lack funds. The MySQL ledger becomes a cache rebuilt from blocks |
 | **C** | Inspector nodes take over the proof-of-storage challenges and the egress audit from Central |
+
+### Every debit carries the owner's signature
+
+Central's signature on a `LedgerRows` tx only says "Central booked these rows". So every row that takes D out of a user's account (or out of `bond:<pk>`, which belongs to `pk`) also carries that user's own signed HTTP request: method, path, timestamp, body and the network-scoped signature over `METHOD + PATH + TIMESTAMP + sha256hex(BODY)`. It travels with the row on chain (`auth`) and is not part of the row's leaf. Since 2026-12-01 a Blocker refuses a `LedgerRows` tx unless, for each user debit:
+
+1. the signature is the owner's, over exactly the carried request;
+2. it did not pay for rows of an earlier window (no replay);
+3. the request names what was taken:
+
+| Signed request | Rows it allows |
+|----------------|----------------|
+| `POST /api/wallet/transfer` {toPublicKey, amount} | One `transfer` row of that amount to that recipient |
+| `POST /api/tip` {toPublicKey, amount} | `fee:creator` rows adding up to the amount, one to the recipient |
+| `POST /api/subscription/subscribe` {creatorPublicKey, months, amount} | `fee:creator` rows adding up to the signed amount (the subscriber signs the price) |
+| `POST /api/storedfile/pay` {placements[].contract} | Per contract: `fee:storage` rows (refId = contract id) adding up to its fee, one to its Store; the contract names the payer |
+| `POST /api/tx/submit` {id, fee} | `fee:tx` rows for that tx id, at most the signed fee |
+| `POST /api/wallet/redeem` {amount} | One `redeem:hold` row of the amount |
+| `POST /api/wallet/bond/deposit` / `withdraw` {amount} | One row into / out of the node's own bond |
+
+Anything else that would take a user's D (billing reads from a Store's count, renewing from the wallet, slashing) has no signature and is refused. Central applies the same rule before booking (`WalletService` books no unsigned user debit), so the chain never sees one. Credits from system accounts (top-ups signed by Super Admin, payouts from pools, escrow releases) need no user signature. Switch: `LEDGER_AUTH_CHECK` = `enforce` (default) / `warn` / `off`; rows booked before `LEDGER_AUTH_SINCE` are history and exempt.
 
 **Monthly proof-of-reserve report:** circulating D, reserve VND (bank statement attested by a third party), reserve ratio, network fund flows, and the slashing log.
 
@@ -269,11 +289,12 @@ Everything below is in code. Fees are **on** for mainnet (`Economics:EnforceFees
 | §6 Storage terms | 0 D `term:*` ledger rows, published in `LedgerRows`; Store `StorageTermIndex` and `EndedStorageCleanupService` (grace 30 days, delete 7 days later) |
 | §6 Legacy escrow | `EconomicsService.OpenStorageEscrowAsync` / `SettleDueAsync` for contracts opened before 2026-11-30 |
 | §6 Proof-of-storage (legacy escrow only) | Central `RunChallengesAsync` → Store `POST /api/proof/challenge` (sha256 of a random block); monthly release ≥95% full, 80–95% pro rata, <80% nothing + 10% bond slash |
-| §7 Bandwidth | Store `EgressTracker` + `POST /api/proof/egress/drain`; Central `RecordEgressAsync` (10× quota, 300 D/GB, uploader cap via `POST /api/wallet/egress-cap`) |
+| §7 Bandwidth | Store `EgressTracker` + `POST /api/proof/egress/drain`; Central `RecordEgressAsync` counts reads and bills nothing |
+| §11 Owner's signature on every debit | Central `SignedRequest` stored with each user-debit row (`wallet_ledger.Auth`) and published in `LedgerRows`; `WalletService.ApplyMovesAsync` books no unsigned user debit. Blocker `LedgerRowAuth` (called from `ValidateLedgerRows`) checks signature, replay and that the request names the rows |
 | §8 Bonds, slashing, blocker selection | `api/wallet/bond/*`, `admin/slash`, 30-day withdrawal delay, bond-weighted `PickBlockerAsync`, Store list filtered when `Bond:Enforce=true` |
 | §9 Creators | `SubscriptionController` (plan, subscribe, status, subscribers, tip); `fetch-rekey` / `validate-token` gate `subscribers:YYYY-MM` on payment; App: tip and subscribe buttons, "Subscribers only" post option, subscriber rekey sync at login |
 | §9 Redemption | `POST /api/wallet/redeem` (KYC payee, 1%, minimum 100,000 D, queued when the reserve ratio is below 1); paid only with a Super Admin signature |
-| §10 No free tier | Every item billed; egress billed from the first byte; every tx paid by its sender (`ChargeTxFeeAsync`), `TopUp` refused with 403 on `/api/tx/submit`; `TransactionController` returns 402 when the fee is not covered |
+| §10 No free tier | Every item billed; every tx paid by its sender, who signs the fee and the tx id (`ChargeTxFeeAsync`); `TopUp` refused with 403 on `/api/tx/submit`; 402 when the fee is not signed or not covered; `register-replicas` (escrows) returns 410 |
 | §11 Ledger anchors (phase A) | `CreateAnchorAsync` (Merkle roots of ledger rows and balances) → block slot → `Block.LedgerAnchorSeq/LedgerRoot/BalancesRoot`; `GET /api/wallet/anchors` |
 | Background jobs | `EconomicsWorker` (challenges daily; egress, settlement and bond withdrawals every `Worker:IntervalMinutes`) |
 | §11 phase B: Blockers check value moves | Central mirrors every transfer and tip on chain as a `Transfer` / `Donate` tx that carries the user's own signed HTTP request (`ValueNetworkTx`). The Blocker (`Services/Ledger/BalanceCheckService.cs`) checks three things. (1) The signed request names exactly this amount and recipient. (2) The balance at the latest anchor before the move is proven by a Merkle path (`GET /api/wallet/anchors/{seq}/balance-proof/{account}`) to the `BalancesRoot` already in its chain. (3) That balance, minus the user's other on-chain moves since the anchor, covers the amount. A reused signature is rejected as a replay. Mode `LEDGER_BALANCE_CHECK` = `off` / `warn` (default) / `enforce` |
@@ -288,7 +309,8 @@ Everything below is in code. Fees are **on** for mainnet (`Economics:EnforceFees
 - An anchor's `UpToInclusive` comes from Central's anchor list; it is not committed in the block. The Inspector checks that every row falls inside its anchor's window, so lying about the window shows up there.
 - A reader can withhold receipts, and the Store then goes unpaid for that traffic. That is why `ReceiptMode` defaults to `off` until App versions that sign receipts are widespread.
 - Repair copies the owner's metadata rows for the file. Shared copies registered under other file ids are not copied.
-- Central's signature on a storage contract shows that Central booked the payment. Blockers do not yet look up the payment row itself; it reaches the chain at the next ledger anchor, where the Inspector can match it to the contract id.
+- A Blocker checks that each user debit was signed and names what was taken; it does not yet check that the payer's balance covered it at that moment (phase B does that for transfers and tips only). Central's ledger still blocks overspending.
+- Rows before `LEDGER_AUTH_SINCE` (2026-12-01 on mainnet) carry no signature: they are history from before the rule, including the bandwidth charges of 2026-11-30.
 - Until inspector nodes exist, nothing penalises a Store that loses data during a month it was paid for.
 - Legal answers have to come from a lawyer; the checklist only frames the questions.
 
@@ -310,10 +332,11 @@ Everything below is in code. Fees are **on** for mainnet (`Economics:EnforceFees
 | Storage price | 200 D / GB-month / replica; first month at least 0.1 D per item; paid monthly, straight to the Stores |
 | Renewal | By the user only; reminder 7 days before the month ends |
 | Unpaid storage | 30-day grace, then deleted 7 days later |
-| Egress | 300 D / GB from the first byte |
-| Tx fee | 1 D, paid by the sender |
+| Egress | Free for now (reference price 300 D / GB once billed with the user's signature) |
+| Tx fee | 1 D, paid by the sender, who signs it |
+| User debits | Only with the owner's signed request; Blockers refuse anything else |
 | Storage split | 79.9 Store / 10 network fund / 10 ops / 0.1 Block Creators |
-| Bandwidth split | 85 node / 5 network fund / 10 ops |
+| Bandwidth split | 85 node / 5 network fund / 10 ops (when reads are billed again) |
 | Tx split | 80 blocker / 10 network fund / 10 ops |
 | Creator split | 90 creator / 3 network fund / 7 ops |
 | Store bond | 100,000 D + 50,000 D per 100 GB |
@@ -322,4 +345,4 @@ Everything below is in code. Fees are **on** for mainnet (`Economics:EnforceFees
 
 ## 16. One-line summary
 
-**D is a VND-pegged, fully backed service credit: users buy it cheaply and spend it on storage, bandwidth and creators; storage is paid one month at a time straight to the Stores, with Central checking and countersigning but holding no funds; nodes and creators can cash out; and the ledger is anchored on chain so none of this depends on trusting Central's database.**
+**D is a VND-pegged, fully backed service credit: users buy it cheaply and spend it on storage and creators, each payment signed by the user; storage is paid one month at a time straight to the Stores, with Central checking and countersigning but holding no funds; nodes and creators can cash out; and the ledger is anchored on chain so none of this depends on trusting Central's database.**
