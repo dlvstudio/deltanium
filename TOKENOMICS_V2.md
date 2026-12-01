@@ -254,7 +254,19 @@ Central's signature on a `LedgerRows` tx only says "Central booked these rows". 
 | `POST /api/wallet/redeem` {amount} | One `redeem:hold` row of the amount |
 | `POST /api/wallet/bond/deposit` / `withdraw` {amount} | One row into / out of the node's own bond |
 
-Anything else that would take a user's D (billing reads from a Store's count, renewing from the wallet, slashing) has no signature and is refused. Central applies the same rule before booking (`WalletService` books no unsigned user debit), so the chain never sees one. Credits from system accounts (top-ups signed by Super Admin, payouts from pools, escrow releases) need no user signature. Switch: `LEDGER_AUTH_CHECK` = `enforce` (default) / `warn` / `off`; rows booked before `LEDGER_AUTH_SINCE` are history and exempt.
+Anything else that would take a user's D (billing reads from a Store's count, renewing from the wallet, slashing) has no signature and is refused.
+
+**System accounts follow the same rule.** D leaving them needs whoever may move it, on chain (since 2026-12-01 04:00 UTC):
+
+| Account | D may leave only as |
+|---------|---------------------|
+| Issuance (`deltanium-treasury`) | A `topup` row matching a TopUp tx on chain, signed by Central and Super Admin: same order id, buyer and amount, credited once. Central cannot mint |
+| `treasury:network-fund`, `treasury:protocol-ops` | Nothing yet: there is no signed way to spend them |
+| `pool:blocker-fees` | `fee:tx:payout` to a key that created a block |
+| `treasury:redemption-hold` | Back, whole, to who asked (`redeem:reject`); or paid out (`redeem:paid` to issuance, `redeem:fee` to ops) with Super Admin's signature over the redemption on the rows |
+| `escrow:*` (former storage payments) | What it holds |
+
+And **no account (except issuance) may end a window below zero**: a Blocker replays balances from the chain (plus pending windows) and refuses a window that overspends. Switch `LEDGER_SYSTEM_SINCE`. Central applies the same rule before booking (`WalletService` books no unsigned user debit), so the chain never sees one. Credits from system accounts (top-ups signed by Super Admin, payouts from pools, escrow releases) need no user signature. Switch: `LEDGER_AUTH_CHECK` = `enforce` (default) / `warn` / `off`; rows booked before `LEDGER_AUTH_SINCE` are history and exempt.
 
 **Monthly proof-of-reserve report:** circulating D, reserve VND (bank statement attested by a third party), reserve ratio, network fund flows, and the slashing log.
 
@@ -309,7 +321,6 @@ Everything below is in code. Fees are **on** for mainnet (`Economics:EnforceFees
 - An anchor's `UpToInclusive` comes from Central's anchor list; it is not committed in the block. The Inspector checks that every row falls inside its anchor's window, so lying about the window shows up there.
 - A reader can withhold receipts, and the Store then goes unpaid for that traffic. That is why `ReceiptMode` defaults to `off` until App versions that sign receipts are widespread.
 - Repair copies the owner's metadata rows for the file. Shared copies registered under other file ids are not copied.
-- A Blocker checks that each user debit was signed and names what was taken; it does not yet check that the payer's balance covered it at that moment (phase B does that for transfers and tips only). Central's ledger still blocks overspending.
 - Rows before `LEDGER_AUTH_SINCE` (2026-12-01 on mainnet) carry no signature: they are history from before the rule, including the bandwidth charges of 2026-11-30.
 - Until inspector nodes exist, nothing penalises a Store that loses data during a month it was paid for.
 - Legal answers have to come from a lawyer; the checklist only frames the questions.
