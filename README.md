@@ -10,6 +10,8 @@ Public repositories live under [github.com/dlvstudio](https://github.com/dlvstud
 
 **Economics (D credit):** see **[TOKENOMICS_V2.md](TOKENOMICS_V2.md)** (in force) — 1 D = 1 VND, fully backed; storage 200 D/GB-month per copy, paid monthly straight to Store nodes; no free tier; fee splits. v1: [TOKENOMICS.md](TOKENOMICS.md).
 
+**Quantum resistance:** see **[QUANTUM_RESISTANCE.md](QUANTUM_RESISTANCE.md)** — hybrid secp256k1 + ML-KEM-1024 encryption and hybrid ECDSA + ML-DSA-87 request signatures (mainnet).
+
 ## Production
 
 | Service | URL |
