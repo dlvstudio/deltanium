@@ -22,7 +22,7 @@ v1 set the right principles (no mint on register, fiat buys existing D, fees pay
 | Bandwidth (reads) | Unpaid | **Free for now** (own, shared and public items). Billing needs a payment the user signs (§7) |
 | Free tier | "Small quota" (undefined) | **None**. Every item, read and transaction is paid, so the network cannot be spammed for free (§10) |
 | Node admission | Voucher only | Voucher **+ bond** in D, slashable |
-| Demand for D | Spending only | **Subscriptions (PRE), tips** — creators earn D |
+| Demand for D | Spending only | **Subscriptions (group keys), tips** — creators earn D |
 | Genesis | 40% seeded, 60% not on ledger | **100% on ledger** in labelled accounts |
 | Source of truth | Central MySQL | Ledger root anchored in blocks → later balances validated by blockers |
 
@@ -203,9 +203,9 @@ Slashed D goes 50% to affected users (refunds) and 50% to the network fund. Cent
 
 ## 9. Creator economy (demand for D)
 
-This is the main reason to hold D, and it builds on PRE, which Deltanium already has:
+This is the main reason to hold D, and it builds on per-month group keys (see [QUANTUM_RESISTANCE.md](QUANTUM_RESISTANCE.md) §6; they replaced PRE in 2026-12):
 
-- **Paid subscriptions:** a creator sets a monthly price in D. Paying subscribers get rekeys for the `subscribers:YYYY-MM` policy tag. This extends the existing `followers:YYYY` epoch tags. Not renewing means no rekey for the next epoch; content already decrypted stays readable.
+- **Paid subscriptions:** a creator sets a monthly price in D. Paying subscribers get a grant of the `subscribers-v3:YYYY-MM` group key (wrapped with ML-KEM-1024), like followers get `followers-v3:YYYY-MM`. Not renewing means no grant for the next month; content already decrypted stays readable.
 - **Tips:** one-off D transfers attached to a post or comment.
 - Split as in §5 (90% to the creator). Creators who pass KYC can redeem (§4).
 

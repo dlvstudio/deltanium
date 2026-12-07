@@ -1,6 +1,6 @@
 # Deltanium
 
-Decentralized social network on a custom blockchain, with encrypted storage and Proxy Re-Encryption (PRE).
+Decentralized social network on a custom blockchain, with encrypted storage and post-quantum hybrid cryptography (ML-KEM-1024, ML-DSA-87; see [QUANTUM_RESISTANCE.md](QUANTUM_RESISTANCE.md)).
 
 Public repositories live under [github.com/dlvstudio](https://github.com/dlvstudio).
 
@@ -27,8 +27,8 @@ Public repositories live under [github.com/dlvstudio](https://github.com/dlvstud
 
 | Repository | Role | Production | Local port |
 |------------|------|------------|------------|
-| [deltanium-core](https://github.com/dlvstudio/deltanium-core) | Crypto, BIP39, Umbral PRE (Rust FFI) | — | — |
-| [deltanium-api](https://github.com/dlvstudio/deltanium-api) | Central coordinator: users, follow graph, store/blocker registry, PRE rekeys | [api.deltanium.com](https://api.deltanium.com) | 5002 |
+| [deltanium-core](https://github.com/dlvstudio/deltanium-core) | Crypto, BIP39, Umbral PRE (Rust FFI; no longer used by the network since 2026-12) | — | — |
+| [deltanium-api](https://github.com/dlvstudio/deltanium-api) | Central coordinator: users, follow graph, store/blocker registry, group-key grants (ML-KEM) | [api.deltanium.com](https://api.deltanium.com) | 5002 |
 | [deltanium-store](https://github.com/dlvstudio/deltanium-store) | Encrypted content storage node | [store-1](https://store-1.deltanium.com) · [store-2](https://store-2.deltanium.com) | 5001 |
 | [deltanium-blocker](https://github.com/dlvstudio/deltanium-blocker) | Block creator: mempool, blocks, validation | [blocker-1.deltanium.com](https://blocker-1.deltanium.com) | 5003 |
 | [deltanium-app](https://github.com/dlvstudio/deltanium-app) | Flutter client (iOS / Android / macOS / web) | [app.deltanium.com](https://app.deltanium.com) | — |
