@@ -169,7 +169,26 @@ the web:
 
 Central keeps grants for these tags only; posts made with PRE are no longer readable.
 
-## 7. Not covered yet
+## 7. 1-1 audio and video calls (testnet, 2026-12-08)
+
+Calls are direct WebRTC between the two devices. Central only relays the call setup and keeps nothing:
+
+- The offer and answer are each one message signed ECDSA + ML-DSA-87 (`deltanium/call v1`), sent over
+  `POST /api/call/signal` and fetched with a signed long poll. Central holds them in memory for at most 60 seconds and
+  drops them once delivered. They are never logged, never written to disk or the chain, and there is no call history
+  in the app.
+- Each call has fresh keys: the caller sends a one-time ML-KEM-1024 key and a one-time secp256k1 key, and the callee
+  answers with the ML-KEM ciphertext and its own one-time key. `K = HKDF-SHA256(ss_kem || ss_ecdh)`, bound to both
+  signed messages. Each direction gets its own key, ratcheted every 5 minutes; all keys are wiped at hang-up.
+- Audio and video frames are encrypted end to end with K (WebRTC insertable streams, AES-GCM) inside DTLS-SRTP, so a
+  TURN relay sees only ciphertext.
+- Both screens show 4 emoji derived from K; if they match, nobody is in the middle.
+- A call rings only while the app is open, and only if the callee follows the caller.
+
+Limits: the WebRTC frame cipher uses a 128-bit AES key derived from K; the ML-KEM layer is what protects K from a
+quantum attacker. Both devices see each other's IP address unless a TURN relay is used.
+
+## 8. Not covered yet
 
 - A second, non-lattice KEM layer (HQC), once FIPS 207 is final.
 - Hybrid TLS (X25519MLKEM768): needs a proxy in front of IIS 8.5 or a newer Windows Server.
