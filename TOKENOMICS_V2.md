@@ -206,7 +206,7 @@ Slashed D goes 50% to affected users (refunds) and 50% to the network fund. Cent
 This is the main reason to hold D, and it builds on per-month group keys (see [QUANTUM_RESISTANCE.md](QUANTUM_RESISTANCE.md) §6; they replaced PRE in 2026-12):
 
 - **Paid subscriptions:** a creator sets a monthly price in D. Paying subscribers get a grant of the `subscribers-v3:YYYY-MM` group key (wrapped with ML-KEM-1024), like followers get `followers-v3:YYYY-MM`. Not renewing means no grant for the next month; content already decrypted stays readable.
-- **Tips:** one-off D transfers attached to a post or comment.
+- **Tips:** one-off D transfers attached to a post or comment. Tips on a post are public: under each post the app shows how many tips it got, the total, and who tipped how much (`GET /api/tips/post/{postId}?author=`, read from the ledger). The same facts were already public on chain as `Donate` transactions.
 - Split as in §5 (90% to the creator). Creators who pass KYC can redeem (§4).
 
 The cycle becomes: **readers pay creators → creators and uploaders pay infrastructure → nodes cash out**.
@@ -247,7 +247,7 @@ Central's signature on a `LedgerRows` tx only says "Central booked these rows". 
 | Signed request | Rows it allows |
 |----------------|----------------|
 | `POST /api/wallet/transfer` {toPublicKey, amount} | One `transfer` row of that amount to that recipient |
-| `POST /api/tip` {toPublicKey, amount} | `fee:creator` rows adding up to the amount, one to the recipient |
+| `POST /api/tip` {toPublicKey, amount, postId?} | `fee:creator` rows adding up to the amount, one to the recipient; memo `Tip for <postId>` when the tip is for a post |
 | `POST /api/subscription/subscribe` {creatorPublicKey, months, amount} | `fee:creator` rows adding up to the signed amount (the subscriber signs the price) |
 | `POST /api/storedfile/pay` {placements[].contract} | Per contract: `fee:storage` rows (refId = contract id) adding up to its fee, one to its Store; the contract names the payer |
 | `POST /api/tx/submit` {id, fee} | `fee:tx` rows for that tx id, at most the signed fee |

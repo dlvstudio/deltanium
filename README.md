@@ -12,6 +12,8 @@ Public repositories live under [github.com/dlvstudio](https://github.com/dlvstud
 
 **Quantum resistance:** see **[QUANTUM_RESISTANCE.md](QUANTUM_RESISTANCE.md)** — hybrid secp256k1 + ML-KEM-1024 encryption and hybrid ECDSA + ML-DSA-87 request signatures (mainnet).
 
+**Features:** encrypted posts (public, followers, subscribers, private), end-to-end encrypted chat, **1-1 audio and video calls** (P2P WebRTC, per-call ML-KEM-1024 keys, frames encrypted end to end, no call history kept anywhere), likes and comments, **tips shown publicly under each post** (who and how much), paid subscriptions, and key rotation.
+
 ## Production
 
 | Service | URL |

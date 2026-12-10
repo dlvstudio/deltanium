@@ -169,7 +169,7 @@ the web:
 
 Central keeps grants for these tags only; posts made with PRE are no longer readable.
 
-## 7. 1-1 audio and video calls (testnet, 2026-12-08)
+## 7. 1-1 audio and video calls (mainnet, 2026-12-08)
 
 Calls are direct WebRTC between the two devices. Central only relays the call setup and keeps nothing:
 
